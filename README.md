@@ -214,6 +214,10 @@ cd backend  && .venv/bin/mypy                           # types
 cd backend  && .venv/bin/python -m pytest -q            # 292 tests
 cd frontend && npx tsc --noEmit                         # types
 ```
+## THE DEPLOYED PROJECT LINK :
+
+https://code-lens-smoky.vercel.app/
+
 
 ## License
 
