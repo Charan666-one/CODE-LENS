@@ -86,7 +86,11 @@ export default function HUD() {
   return (
     <>
       <header className="hud-top">
-        <span className="brand">CodeLens</span>
+        <span className="brand">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/codelens-mark.png" alt="" width={256} height={256} />
+          CodeLens
+        </span>
         <span className="repo">{repoName}</span>
         <SearchBar />
         {/* The one link out of the canvas. The graph answers "what is this

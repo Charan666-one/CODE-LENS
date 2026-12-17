@@ -62,6 +62,16 @@ export default function OverviewPage({
           ← the graph
         </Link>
         <span className="overview-repo">{repoName}</span>
+        {/* A reader can land here straight from a link, with no canvas
+            behind them to say what they are looking at. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          className="overview-mark"
+          src="/codelens-mark.png"
+          alt="CodeLens"
+          width={256}
+          height={256}
+        />
       </header>
 
       <article className="overview-sheet">

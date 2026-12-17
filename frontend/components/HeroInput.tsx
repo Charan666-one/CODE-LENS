@@ -20,6 +20,16 @@ export default function HeroInput() {
   return (
     <div className="overlay">
       <div className="hero">
+        {/* The artwork is the product's name, so the headline below it no
+            longer has to be. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          className="hero-logo"
+          src="/codelens-logo.webp"
+          alt="CodeLens"
+          width={970}
+          height={692}
+        />
         <h1>Understand software, not files.</h1>
         <form
           onSubmit={(event) => {

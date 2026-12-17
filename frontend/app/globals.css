@@ -199,6 +199,13 @@ button {
   font-size: var(--text-ui);
 }
 
+.overview-mark {
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
+  mix-blend-mode: screen;
+}
+
 .overview-sheet {
   max-width: 68ch;
   margin: 0 auto;
@@ -323,6 +330,19 @@ button {
 .hero {
   width: min(560px, 90vw);
   text-align: center;
+}
+
+/* The artwork carries its own black, and the stage is #060a13 — near enough
+   to look deliberate, far enough to show a seam. `screen` sends black to
+   nothing against a dark backdrop, so what lands on the stage is the glow
+   rather than a rectangle. On a light backdrop this would wash out; there
+   is no light backdrop. */
+.hero-logo {
+  display: block;
+  width: min(300px, 58vw);
+  height: auto;
+  margin: 0 auto var(--s4);
+  mix-blend-mode: screen;
 }
 
 /* Deliberately not a marketing headline. This is a tool; the graph is the
@@ -471,10 +491,21 @@ button {
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
   font-weight: var(--weight-strong);
   font-size: var(--text-ui);
   letter-spacing: -0.01em;
   color: var(--accent);
+}
+
+/* Small enough that the bar's own argument — that the graph is the content
+   and the chrome is not — survives having a logo in it. */
+.brand img {
+  width: 18px;
+  height: 18px;
+  mix-blend-mode: screen;
 }
 
 .repo {
