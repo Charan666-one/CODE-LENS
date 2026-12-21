@@ -27,8 +27,8 @@ export default function HeroInput() {
           className="hero-logo"
           src="/codelens-logo.webp"
           alt="CodeLens"
-          width={970}
-          height={692}
+          width={640}
+          height={457}
         />
         <h1>Understand software, not files.</h1>
         <form

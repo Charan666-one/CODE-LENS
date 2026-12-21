@@ -88,7 +88,7 @@ export default function HUD() {
       <header className="hud-top">
         <span className="brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/codelens-mark.png" alt="" width={256} height={256} />
+          <img src="/codelens-mark.svg" alt="" width={40} height={40} />
           CodeLens
         </span>
         <span className="repo">{repoName}</span>

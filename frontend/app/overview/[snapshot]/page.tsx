@@ -67,10 +67,10 @@ export default function OverviewPage({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           className="overview-mark"
-          src="/codelens-mark.png"
+          src="/codelens-mark.svg"
           alt="CodeLens"
-          width={256}
-          height={256}
+          width={40}
+          height={40}
         />
       </header>
 

@@ -203,7 +203,6 @@ button {
   width: 22px;
   height: 22px;
   margin-left: auto;
-  mix-blend-mode: screen;
 }
 
 .overview-sheet {
@@ -332,17 +331,18 @@ button {
   text-align: center;
 }
 
-/* The artwork carries its own black, and the stage is #060a13 — near enough
-   to look deliberate, far enough to show a seam. `screen` sends black to
-   nothing against a dark backdrop, so what lands on the stage is the glow
-   rather than a rectangle. On a light backdrop this would wash out; there
-   is no light backdrop. */
+/* The file carries its own alpha, keyed from the artwork's black: the glow
+   is the image and there is no rectangle to hide. It used to be composited
+   with `mix-blend-mode: screen`, which only works while the backdrop stays
+   near-black — the logo greyed out on any lighter panel and vanished
+   entirely on white. The bloom below is the page's own light, not the
+   file's, so it can be tuned without touching the asset. */
 .hero-logo {
   display: block;
   width: min(300px, 58vw);
   height: auto;
   margin: 0 auto var(--s4);
-  mix-blend-mode: screen;
+  filter: drop-shadow(0 0 36px rgba(99, 102, 241, 0.3));
 }
 
 /* Deliberately not a marketing headline. This is a tool; the graph is the
@@ -500,12 +500,15 @@ button {
   color: var(--accent);
 }
 
-/* Small enough that the bar's own argument — that the graph is the content
-   and the chrome is not — survives having a logo in it. */
+/* The drawn mark, not the render: at 18px the artwork's sphere, orbit and
+   bevels fall below a pixel each and resolve to a smudge, so the bar gets
+   the same logo reduced to the three things that still read at that size —
+   the two brackets and the star between them. Small enough, either way,
+   that the bar's own argument — the graph is the content, the chrome is
+   not — survives having a logo in it. */
 .brand img {
   width: 18px;
   height: 18px;
-  mix-blend-mode: screen;
 }
 
 .repo {
