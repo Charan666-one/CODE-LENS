@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40" role="img" aria-label="CodeLens">
+  <defs>
+    <linearGradient id="l" x1="4" y1="8" x2="18" y2="32" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7dd3fc"/>
+      <stop offset="1" stop-color="#6366f1"/>
+    </linearGradient>
+    <linearGradient id="r" x1="22" y1="8" x2="36" y2="32" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#60a5fa"/>
+      <stop offset="1" stop-color="#a855f7"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M15.5 9.5 L6.5 20 L15.5 30.5" stroke="url(#l)"/>
+    <path d="M24.5 9.5 L33.5 20 L24.5 30.5" stroke="url(#r)"/>
+  </g>
+  <path d="M20 11 C20.6 17.1 22.1 19.4 25.6 20 C22.1 20.6 20.6 22.9 20 29 C19.4 22.9 17.9 20.6 14.4 20 C17.9 19.4 19.4 17.1 20 11 Z" fill="#e0f2fe"/>
+</svg>

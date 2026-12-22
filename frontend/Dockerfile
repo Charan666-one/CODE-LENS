@@ -42,11 +42,13 @@ ENV NODE_ENV=production \
     # service_healthy` away from blocking someone else's stack.
     HOSTNAME=0.0.0.0
 
-# `public` is copied conditionally-shaped: the standalone server expects the
-# static assets beside it, and a missing .next/static is a page that renders
-# unstyled rather than an error anyone would notice in CI.
+# The standalone server expects both of these beside it, and neither failure
+# is loud: a missing .next/static renders the page unstyled, and a missing
+# public 404s the logo. CI builds this image and analyses a repository through
+# it, but it never looks at a page, so both would pass.
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
+COPY --from=build /app/public ./public
 
 USER node
 EXPOSE 3000

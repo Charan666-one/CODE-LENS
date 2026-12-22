@@ -10,17 +10,19 @@ const nextConfig = {
   // Produces a self-contained server bundle with only the modules actually
   // imported, so the runtime image needs no node_modules copy.
   output: "standalone",
-  // No image optimisation, because there are no images.
+  // No image optimisation.
   //
   // This is a security decision, not a performance one. Next ships the
   // `/_next/image` endpoint whether or not the app uses `next/image`, and it
   // is backed by `sharp` → `libvips`, which carries four open high-severity
-  // CVEs (GHSA-f88m-g3jw-g9cj). The endpoint already refused every URL —
-  // remote hosts need `images.remotePatterns`, which is unset, and there is
-  // no `public/` directory to serve local files from — so the vulnerable
-  // decoder was unreachable. Unreachable is an argument, though, and it is
-  // one that breaks quietly the day someone adds a logo. Turning the
-  // optimiser off removes the code path instead of reasoning about it.
+  // CVEs (GHSA-f88m-g3jw-g9cj). This comment used to argue that the endpoint
+  // was unreachable anyway, partly because the app had no `public/` directory
+  // — and it warned that the argument would break quietly the day someone
+  // added a logo. That day came: `public/` now holds the wordmark and the
+  // mark. The setting is why nothing changed. It removes the code path rather
+  // than reasoning about who can reach it, so the logo is served as a plain
+  // static file by the standalone server and `sharp` never decodes anything.
+  // Keep it off, and keep using plain <img> for anything added to `public/`.
   images: { unoptimized: true },
   // The frontend renders; the backend computes. Everything under /api is the
   // FastAPI process — one origin for the browser, no CORS dance anywhere.
