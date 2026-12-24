@@ -11,6 +11,20 @@ import type {
 /** Thin fetchers. Components never call fetch directly — they read the
  *  store, and the store calls these. */
 
+/** An error that remembers which status produced it. The message alone
+ *  cannot be told apart — "no snapshot 7" is a sentence, not a condition —
+ *  and a 404 now means something specific and recoverable: the snapshot was
+ *  replaced when another repository was analysed. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
 async function expectOk(response: Response): Promise<Response> {
   if (!response.ok) {
     let detail = response.statusText;
@@ -20,7 +34,7 @@ async function expectOk(response: Response): Promise<Response> {
     } catch {
       /* keep statusText */
     }
-    throw new Error(detail);
+    throw new ApiError(detail, response.status);
   }
   return response;
 }

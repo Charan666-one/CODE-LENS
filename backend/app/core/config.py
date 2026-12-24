@@ -91,8 +91,23 @@ class Settings(BaseSettings):
     #: machine that stops answering its own health check.
     MAX_CONCURRENT_ANALYSES: int = 2
     #: Clone cache ceiling. Old working trees are reclaimed oldest-first once
-    #: the directory exceeds this. Nothing else ever deletes them.
+    #: the directory exceeds this. Nothing else ever deletes them. With
+    #: KEEP_ONLY_LATEST_SNAPSHOT on this ceiling is rarely what bites, since
+    #: every tree not being analysed right now is reclaimed after each run.
     MAX_CLONE_CACHE_MB: int = 4_000
+    #: Store one repository at a time: analysing a new one drops the last.
+    #:
+    #: CodeLens shows a single repository — one canvas, one store, one WebGL
+    #: context — so a second stored graph was never reachable from the UI; it
+    #: was only disk, memory in the loaded-graph cache, and on a public
+    #: instance, other people's source structure sitting behind a countable
+    #: `/repos/{id}` with no authentication in front of it.
+    #:
+    #: The cost is real and worth naming: re-opening a repository already
+    #: analysed used to cost about 3 seconds, skipping parse, metrics and
+    #: graph. Once its snapshot is gone that becomes a full re-analysis —
+    #: 25s for pallets/click. Turn this off to trade the disk back for that.
+    KEEP_ONLY_LATEST_SNAPSHOT: bool = True
     #: Finished jobs kept for polling. The registry is a dict that only ever
     #: grew; a long-lived process would hold every job it had ever run.
     MAX_FINISHED_JOBS: int = 200
