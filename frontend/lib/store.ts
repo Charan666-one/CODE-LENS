@@ -79,6 +79,14 @@ interface GraphState {
   rippleEndpoints: EndpointRef[];
 
   analyze: (source: string) => Promise<void>;
+  /** Put the canvas back to the landing screen so another repository can be
+   *  read. Everything describing *this* repository goes; everything
+   *  describing how this reader likes to look at repositories — the
+   *  dimension they picked, the level they read at — is a preference and
+   *  stays. `reset-returns-to-the-start` in the store's tests holds the two
+   *  halves of that sentence to the initial state, so a field added later
+   *  cannot quietly survive a reset. */
+  reset: () => void;
   /** Resolves `false` when the level could not be loaded, so a caller in the
    *  middle of a longer move — a dive, a search landing — can stop rather
    *  than carry on against a level that never arrived. */
@@ -230,6 +238,35 @@ export const useGraphStore = create<GraphState>((set, get) => ({
       set({ phase: "idle", error: (error as Error).message });
     }
   },
+
+  reset: () =>
+    set({
+      phase: "idle",
+      error: null,
+      notice: null,
+      snapshotId: null,
+      repoUrl: null,
+      stages: [],
+      stagesShown: 0,
+      spec: null,
+      revealIndex: -1,
+      maxAssemblyIndex: 0,
+      selectedId: null,
+      blast: null,
+      rippleFor: null,
+      rippleFront: 0,
+      maxRippleDistance: 0,
+      rippleEndpoints: [],
+      explanation: null,
+      explaining: null,
+      explainError: null,
+      detailOpen: false,
+      paletteOpen: false,
+      guideOpen: false,
+      pendingFocus: null,
+      overlay: null,
+      overlayError: null,
+    }),
 
   setZoom: async (zoom: number) => {
     const { snapshotId } = get();

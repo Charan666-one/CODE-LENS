@@ -199,6 +199,26 @@ button {
   font-size: var(--text-ui);
 }
 
+/* Reads as a control, not a destination: same weight as the guide and
+   palette buttons beside it, because leaving a repository is no more
+   important than opening the guide. Kept out of the mobile hide rule that
+   takes `.brand` and `.repo` — on a phone it is one of the few ways back. */
+.new-repo {
+  padding: var(--s1) var(--s3);
+  border: 1px solid #1e293b;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.new-repo:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
 .overview-mark {
   width: 22px;
   height: 22px;
