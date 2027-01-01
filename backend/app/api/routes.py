@@ -39,6 +39,7 @@ from app.graph.store import SQLiteGraphStore
 from app.ingestion import IngestionError, looks_like_remote
 from app.ingestion.clone import normalize_repo_url
 from app.queries import QueryError, registered_queries, run_query
+from app.semantic.readme import readme_intro
 from app.views.viewspec import compile_viewspec
 
 logger = logging.getLogger(__name__)
@@ -286,6 +287,10 @@ def repo_facts(snapshot_id: int) -> dict[str, Any]:
         "parsed_file_count": parsed_file_count(graph.nodes),
         "unsupported_languages": unsupported_languages(snapshot),
         "has_readme": bool(snapshot.readme),
+        # The project's own opening paragraphs, so the page can say what the
+        # repository is for on an instance with no model. Derived here rather
+        # than stored, so snapshots taken before this existed have it too.
+        "readme_intro": readme_intro(snapshot.readme),
         "nodes": len(graph.nodes),
         "edges": len(graph.edges),
     }

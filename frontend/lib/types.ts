@@ -231,6 +231,9 @@ export interface RepoFacts {
   parsed_file_count: number;
   unsupported_languages: Record<string, number>;
   has_readme: boolean;
+  /** The README's own opening paragraphs, as plain text. Optional because
+   *  the two halves deploy separately and an older backend does not send it. */
+  readme_intro?: string[];
   nodes: number;
   edges: number;
 }

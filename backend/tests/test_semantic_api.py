@@ -228,3 +228,31 @@ def test_summaries_become_searchable(client: TestClient, fake_llm: CountingFakeL
     )
     assert response.status_code == 200
     assert response.json()["ranked"], "annotation vocabulary must be indexed"
+
+
+def test_the_facts_carry_the_readme_opening_without_a_model(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """The overview has to say what a project is for even when narration is
+    off, which is the default, so the answer cannot sit behind `get_llm`."""
+    repo = tmp_path / "described"
+    repo.mkdir()
+    (repo / "main.py").write_text("def run() -> int:\n    return 1\n")
+    (repo / "README.md").write_text(
+        "# Described\n\nDescribed turns weather reports into packing lists.\n"
+    )
+    accepted = client.post("/api/analyze", json={"source": str(repo)})
+    assert accepted.status_code == 202, accepted.text
+    job_id = accepted.json()["job_id"]
+    jobs.registry.drain()
+    snapshot_id = client.get(f"/api/analyze/{job_id}").json()["snapshot_id"]
+
+    facts = client.get(f"/api/repos/{snapshot_id}/facts").json()
+    assert facts["readme_intro"] == ["Described turns weather reports into packing lists."]
+
+
+def test_a_repository_without_a_readme_has_no_intro(client: TestClient) -> None:
+    snapshot_id = analyze_fixture(client)
+    facts = client.get(f"/api/repos/{snapshot_id}/facts").json()
+    assert facts["has_readme"] is False
+    assert facts["readme_intro"] == []
