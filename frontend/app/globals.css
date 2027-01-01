@@ -299,29 +299,14 @@ button {
   font-size: var(--text-meta);
 }
 
-.overview-unavailable {
-  padding: var(--s4);
-  border: 1px solid var(--line);
-  border-left: 2px solid var(--warn);
-  border-radius: var(--r-sm);
-  background: var(--raised);
-}
-
-.overview-unavailable h2 {
-  font-size: var(--text-label);
-  font-weight: var(--weight-strong);
-}
-
-.overview-unavailable p {
+.overview-files {
   margin-top: var(--s3);
-  font-size: var(--text-meta);
-  line-height: 1.6;
-  color: var(--muted);
-}
-
-.overview-unavailable code {
+  padding-left: var(--s5);
   font-family: var(--mono);
+  font-size: var(--text-meta);
+  line-height: 1.9;
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 
 .overview-open {

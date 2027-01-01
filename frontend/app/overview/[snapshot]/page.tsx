@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
-import { ApiError, fetchOverview, fetchRepoFacts } from "@/lib/api";
+import { ApiError, fetchLearningPath, fetchOverview, fetchRepoFacts } from "@/lib/api";
+import { startingFiles } from "@/lib/overview";
 import type { NarratedAnswer, RepoFacts } from "@/lib/types";
 
 /** The project, explained — the one page in this product that is prose.
@@ -42,12 +43,13 @@ export default function OverviewPage({
 
   const [facts, setFacts] = useState<RepoFacts | null>(null);
   const [answer, setAnswer] = useState<NarratedAnswer | null>(null);
+  const [startWith, setStartWith] = useState<string[]>([]);
   const [factsError, setFactsError] = useState<string | null>(null);
-  const [answerError, setAnswerError] = useState<string | null>(null);
+  const [narrationFailed, setNarrationFailed] = useState(false);
 
-  // The two halves load independently and on purpose. The measurements need
-  // no model and must appear even when narration is unavailable; showing an
-  // apology with nothing behind it would waste the reader's trip.
+  // The measurements and the reading order need no model and must appear even
+  // when narration is unavailable; showing an apology with nothing behind it
+  // would waste the reader's trip.
   useEffect(() => {
     if (!Number.isFinite(snapshotId)) {
       setFactsError("That is not a snapshot id.");
@@ -55,11 +57,23 @@ export default function OverviewPage({
     }
     let cancelled = false;
     void fetchRepoFacts(snapshotId)
-      .then((result) => !cancelled && setFacts(result))
-      .catch((failure: Error) => !cancelled && setFactsError(_explain(failure)));
-    void fetchOverview(snapshotId)
-      .then((result) => !cancelled && setAnswer(result))
-      .catch((failure: Error) => !cancelled && setAnswerError(failure.message));
+      .then((result) => {
+        if (cancelled) return;
+        setFacts(result);
+        // The server has just answered, so a refusal now is about the model.
+        return fetchOverview(snapshotId)
+          .then((narrated) => !cancelled && setAnswer(narrated))
+          .catch(() => !cancelled && setNarrationFailed(true));
+      })
+      .catch((failure: Error) => {
+        if (cancelled) return;
+        setFactsError(_explain(failure));
+        setNarrationFailed(true);
+      });
+    // A reading order is a bonus: without it the page is shorter, not broken.
+    void fetchLearningPath(snapshotId)
+      .then((result) => !cancelled && setStartWith(startingFiles(result.evidence_ids)))
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -67,6 +81,7 @@ export default function OverviewPage({
 
   const repoName = facts?.repo_url.replace(/^https?:\/\/github\.com\//, "") ?? "";
   const gone = factsError === _REPLACED;
+  const intro = facts?.readme_intro ?? [];
   const unread = Object.entries(facts?.unsupported_languages ?? {});
 
   return (
@@ -127,10 +142,7 @@ export default function OverviewPage({
 
         {factsError && <p className="overview-error">{factsError}</p>}
 
-        {/* Everything below needs the snapshot this page could not find.
-            The "no model is configured" panel in particular would be a lie
-            told twice over: the model is not the reason, and there are no
-            measurements above it for the reader to fall back on. */}
+        {/* Everything below needs the snapshot this page could not find. */}
         {gone ? (
           <p className="overview-error">
             <Link href="/">Analyse a repository</Link>
@@ -147,20 +159,41 @@ export default function OverviewPage({
               and {answer.evidence_ids.length} measured facts about its graph.
             </p>
           </>
-        ) : answerError ? (
-          <div className="overview-unavailable">
-            <h2>No model is configured</h2>
-            <p>
-              The measurements above are real and came from the graph. The written
-              explanation needs a language model, and this instance has none:{" "}
-              <code>{answerError}</code>
-            </p>
-            <p>
-              Set <code>NARRATION_ENABLED=true</code> and one key —{" "}
-              <code>GROQ_API_KEY</code> or <code>OPENROUTER_API_KEY</code> are free, or
-              point <code>OLLAMA_BASE_URL</code> at a local model — then reload.
-            </p>
+        ) : narrationFailed ? (
+          // No model wrote anything, which is the default and not a fault, so
+          // it is not presented as one. Turning narration on is the operator's
+          // business and lives in DEPLOYING.md, not on a reader's page.
+          <>
+          <div className="overview-prose">
+            {intro.length > 0 && (
+              <>
+                <h2>What it is for</h2>
+                {intro.map((paragraph) => (
+                  <p key={paragraph}>{paragraph}</p>
+                ))}
+              </>
+            )}
+            {startWith.length > 0 && (
+              <>
+                <h2>Where to start reading</h2>
+                <p>The files the rest of the project depends on most:</p>
+                <ol className="overview-files">
+                  {startWith.map((path) => (
+                    <li key={path}>{path}</li>
+                  ))}
+                </ol>
+              </>
+            )}
           </div>
+          {facts && (
+            <p className="overview-model">
+              {intro.length > 0
+                ? "The description is taken from the README. The reading order comes from the graph."
+                : "The reading order comes from the graph."}{" "}
+              No AI wrote this page.
+            </p>
+          )}
+          </>
         ) : (
           <p className="overview-loading">Reading the repository…</p>
         )}

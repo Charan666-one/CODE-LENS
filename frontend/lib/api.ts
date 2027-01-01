@@ -374,11 +374,22 @@ export async function fetchRepoFacts(snapshotId: number): Promise<RepoFacts> {
   return response.json();
 }
 
+/** Where to start reading, ordered by the graph. Never needs a model. */
+export async function fetchLearningPath(snapshotId: number): Promise<NarratedAnswer> {
+  const response = await request(`/api/repos/${snapshotId}/answers/learning_path`);
+  return response.json();
+}
+
 /** The project explained: its README read against its own graph.
  *
  *  Needs a configured provider, and says so rather than failing blankly —
  *  a 503 here means the instance has no model, never that the repository
  *  could not be read.
+ *
+ *  Asked once. 503 is the settled answer of an instance with narration off,
+ *  which is the default, and retrying it with backoff only kept the reader
+ *  looking at a loading line. Call it after something else has answered, so
+ *  a sleeping server is not mistaken for a missing model.
  */
 export async function fetchOverview(snapshotId: number): Promise<NarratedAnswer> {
   const response = await request(
@@ -388,7 +399,7 @@ export async function fetchOverview(snapshotId: number): Promise<NarratedAnswer>
       headers: { "Content-Type": "application/json" },
       body: "{}",
     },
-    { timeoutMs: SLOW_TIMEOUT_MS },
+    { attempts: 1, timeoutMs: SLOW_TIMEOUT_MS },
   );
   return response.json();
 }
