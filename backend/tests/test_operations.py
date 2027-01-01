@@ -170,9 +170,16 @@ def test_the_budget_replenishes_when_the_window_turns(tmp_path: Path) -> None:
     assert budget_.allow()
     assert not budget_.allow()
 
-    # Tomorrow is a different bucket, and the cap is whole again.
-    tomorrow = budget_.current_window().replace("2026", "2027")
-    assert store.claim(tomorrow, 1) is True
+    # A later bucket is a different bucket, and the cap is whole again.
+    #
+    # Derived from the current window rather than by substituting one literal
+    # year for another: that version read `.replace("2026", "2027")`, so on
+    # 1 January 2027 it replaced nothing, re-used the window it had just
+    # exhausted, and failed. The test was wrong, not the budget.
+    current = budget_.current_window()
+    later = f"{int(current[:4]) + 1}{current[4:]}"
+    assert later != current
+    assert store.claim(later, 1) is True
     store.close()
 
 
