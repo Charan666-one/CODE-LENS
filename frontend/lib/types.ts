@@ -243,3 +243,15 @@ export interface NarratedAnswer {
   model: string | null;
   meta: Record<string, unknown>;
 }
+
+/** One row of `GET /api/repos` — what the server currently holds.
+ *
+ *  CodeLens stores one repository at a time, so this list is empty or has a
+ *  single entry. It exists so a reader arriving at the landing screen can be
+ *  offered the graph that is already built instead of paying for it twice. */
+export interface StoredRepo {
+  snapshot_id: number;
+  repo_url: string;
+  commit_sha: string;
+  analyzed_at: string;
+}

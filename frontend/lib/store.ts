@@ -2,10 +2,13 @@
 
 import { create } from "zustand";
 import {
+  ApiError,
   analyzeRepo,
   fetchBlastRadius,
   fetchExplanation,
+  fetchRepoFacts,
   fetchViewSpec,
+  listRepos,
   runQuery,
 } from "./api";
 import type { SearchHit } from "./search";
@@ -15,6 +18,7 @@ import type {
   Explanation,
   PipelineStage,
   QueryResult,
+  StoredRepo,
   ViewSpec,
 } from "./types";
 
@@ -57,6 +61,36 @@ interface GraphState {
   repoUrl: string | null;
   stages: PipelineStage[];
   stagesShown: number; // how many stage lines the overlay has revealed
+  /** The analysis job is still running on the server.
+   *
+   *  The overlay needs this to tell apart two states that look identical
+   *  in `stages` alone: every stage so far is shown and the pipeline is
+   *  still working, versus every stage is shown because there are no
+   *  more. Without it the readout reaches 100% and the reveal starts
+   *  while the server is still reading git history. */
+  jobRunning: boolean;
+
+  /** The server was asleep and is being woken.
+   *
+   *  Reported by the client the moment a health knock goes unanswered, so
+   *  the overlay states a fact instead of guessing from a stopwatch. A warm
+   *  server never sets it. */
+  waking: boolean;
+
+  /** Reopening a repository the server already has, rather than analysing.
+   *
+   *  A separate flag and not a `phase`, because it is not the hero moment:
+   *  nothing is being computed, there are no stages to show, and the
+   *  pipeline overlay would be describing work that is not happening. */
+  restoring: boolean;
+  /** The graph the server is holding, if the reader has not opened it yet.
+   *  Populated on arrival so the landing screen can offer to reopen it. */
+  resumable: StoredRepo | null;
+  /** Reopen a stored graph. `false` if it is no longer there. */
+  restore: (snapshotId: number) => Promise<boolean>;
+  /** Ask what the server is holding. Silent on failure: this is an offer,
+   *  and a reader who never sees it is no worse off than before. */
+  checkResumable: () => Promise<void>;
 
   zoom: number;
   spec: ViewSpec | null;
@@ -189,6 +223,25 @@ export interface Overlay {
 /** Monotonic id of the latest level request; see `setZoom`. */
 let zoomRequest = 0;
 
+/** The query parameter that makes a loaded repository survive a reload. */
+export const SNAPSHOT_PARAM = "snapshot";
+
+/** Write the open repository into the address bar, or clear it.
+ *
+ *  `replaceState`, not `pushState`: analysing is not navigation, and a Back
+ *  button that stepped backwards through analyses would be lying about what
+ *  it undoes. The point is narrower than history — a reload, a restored tab,
+ *  or a shared link should land on the graph that is already built instead
+ *  of the landing screen, which until now cost a full re-analysis every
+ *  time. Guarded for the server render, where there is no address bar. */
+function rememberInUrl(snapshotId: number | null): void {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  if (snapshotId === null) url.searchParams.delete(SNAPSHOT_PARAM);
+  else url.searchParams.set(SNAPSHOT_PARAM, String(snapshotId));
+  window.history.replaceState(null, "", url.toString());
+}
+
 export const useGraphStore = create<GraphState>((set, get) => ({
   phase: "idle",
   error: null,
@@ -198,6 +251,10 @@ export const useGraphStore = create<GraphState>((set, get) => ({
   repoUrl: null,
   stages: [],
   stagesShown: 0,
+  jobRunning: false,
+  waking: false,
+  restoring: false,
+  resumable: null,
   zoom: 2,
   spec: null,
   revealIndex: -1,
@@ -216,12 +273,27 @@ export const useGraphStore = create<GraphState>((set, get) => ({
       notice: null,
       stages: [],
       stagesShown: 0,
+      jobRunning: true,
+      waking: false,
     });
     try {
-      const result = await analyzeRepo(source);
+      // Every stage the server sends is one it has *finished*, so each is
+      // shown as done the moment it arrives rather than after the whole
+      // analysis. The overlay's replay timer still handles the other case —
+      // a cached analysis, where all four land together and deserve to be
+      // paced rather than flashed past.
+      const result = await analyzeRepo(
+        source,
+        (stages) => set({ stages, stagesShown: stages.length }),
+        () => set({ waking: true }),
+      );
       const spec = await fetchViewSpec(result.snapshot_id, get().zoom);
       const maxAssembly = Math.max(0, ...spec.nodes.map((n) => n.assembly_index));
+      rememberInUrl(result.snapshot_id);
       set({
+        jobRunning: false,
+        waking: false,
+        resumable: null,
         snapshotId: result.snapshot_id,
         repoUrl: result.repo_url,
         stages: result.stages,
@@ -235,11 +307,77 @@ export const useGraphStore = create<GraphState>((set, get) => ({
       // The overlay now replays the real stages; it calls beginReveal() when
       // the last line has landed.
     } catch (error) {
-      set({ phase: "idle", error: (error as Error).message });
+      set({
+        phase: "idle",
+        jobRunning: false,
+        waking: false,
+        error: (error as Error).message,
+      });
     }
   },
 
-  reset: () =>
+  restore: async (snapshotId: number) => {
+    set({ restoring: true, error: null, notice: null });
+    try {
+      // Both at once: the facts name the repository for the HUD, the spec
+      // draws it. Sequentially this is two round trips for no reason.
+      const [facts, spec] = await Promise.all([
+        fetchRepoFacts(snapshotId),
+        fetchViewSpec(snapshotId, get().zoom),
+      ]);
+      const maxAssembly = Math.max(0, ...spec.nodes.map((n) => n.assembly_index));
+      rememberInUrl(snapshotId);
+      set({
+        restoring: false,
+        resumable: null,
+        // Straight to the finished graph. The assembly animation is the
+        // reward for watching a repository be understood; replaying it on
+        // every refresh would make the ceremony a toll.
+        phase: "exploring",
+        snapshotId,
+        repoUrl: facts.repo_url,
+        spec,
+        maxAssemblyIndex: maxAssembly,
+        revealIndex: maxAssembly,
+        stages: [],
+        stagesShown: 0,
+        jobRunning: false,
+        selectedId: null,
+        blast: null,
+        rippleFor: null,
+      });
+      return true;
+    } catch (failure) {
+      // A 404 is ordinary, not a fault: the server keeps one repository and
+      // forgets everything when it restarts, so a link from yesterday points
+      // at a graph that is genuinely gone. Say that, clear the stale id out
+      // of the address bar, and leave the reader on a usable landing screen.
+      const gone = failure instanceof ApiError && failure.status === 404;
+      rememberInUrl(null);
+      set({
+        restoring: false,
+        phase: "idle",
+        notice: gone
+          ? "That graph is no longer loaded — analyse the repository again to reopen it."
+          : `Could not reopen that repository — ${(failure as Error).message}`,
+      });
+      return false;
+    }
+  },
+
+  checkResumable: async () => {
+    try {
+      const repos = await listRepos();
+      if (get().phase === "idle" && !get().restoring) {
+        set({ resumable: repos[0] ?? null });
+      }
+    } catch {
+      /* An offer the reader never sees costs them nothing. */
+    }
+  },
+
+  reset: () => {
+    rememberInUrl(null);
     set({
       phase: "idle",
       error: null,
@@ -248,6 +386,7 @@ export const useGraphStore = create<GraphState>((set, get) => ({
       repoUrl: null,
       stages: [],
       stagesShown: 0,
+      jobRunning: false,
       spec: null,
       revealIndex: -1,
       maxAssemblyIndex: 0,
@@ -266,7 +405,10 @@ export const useGraphStore = create<GraphState>((set, get) => ({
       pendingFocus: null,
       overlay: null,
       overlayError: null,
-    }),
+      restoring: false,
+      resumable: null,
+    });
+  },
 
   setZoom: async (zoom: number) => {
     const { snapshotId } = get();

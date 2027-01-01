@@ -46,6 +46,25 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["CodeLens"])
 
 
+@router.get("/health", tags=["System"])
+async def api_health() -> dict[str, str]:
+    """The same answer as `/health`, reachable from the browser.
+
+    `/health` sits at the root, but the frontend only proxies `/api/*`, so
+    from a browser the root was unreachable and there was no cheap way to
+    ask "is the server there?". The client had to find out by sending the
+    real request and watching it fail.
+
+    That matters on a hibernating instance. Waking one takes up to a minute
+    and the edge turns away repeated attempts with 429, so the first thing
+    a visitor does is exactly the thing most likely to fail. With this, the
+    client can knock first — on something with no database, no disk and no
+    side effects, safe to retry as often as it takes — and only send the
+    real request once somebody answers.
+    """
+    return {"status": "ok", "version": settings.VERSION}
+
+
 def get_store() -> SQLiteGraphStore:
     """One store per process; the file is the durable thing."""
     global _STORE

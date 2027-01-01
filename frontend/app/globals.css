@@ -439,6 +439,50 @@ button {
   font-size: var(--text-ui);
 }
 
+/* A reload used to cost a full re-analysis. Reopening the graph the server
+   already holds is the cheap path, so it reads as the confident offer it is
+   — accent-bordered, above the examples — rather than as a fallback. */
+.resume-row {
+  margin-top: var(--s4);
+  display: flex;
+  gap: var(--s2);
+  justify-content: center;
+  align-items: center;
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+.resume {
+  background: transparent;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  padding: var(--s1) var(--s3);
+  border-radius: var(--r-full);
+  font-size: var(--text-meta);
+  cursor: pointer;
+}
+
+.resume:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* Not an error and not a failure: the server forgot, which is ordinary on
+   an instance that sleeps. Muted, so it informs without alarming. */
+.notice {
+  margin-top: var(--s3);
+  color: var(--muted);
+  font-size: var(--text-meta);
+  max-width: 46ch;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.hero-restoring {
+  font-family: var(--mono);
+  color: var(--muted);
+  font-size: var(--text-ui);
+}
+
 /* ── the understanding sequence ──────────────────────────────────────── */
 
 .understanding {
