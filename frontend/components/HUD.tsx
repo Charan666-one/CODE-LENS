@@ -32,6 +32,7 @@ export default function HUD() {
   const overlay = useGraphStore((s) => s.overlay);
   const clearOverlay = useGraphStore((s) => s.clearOverlay);
   const setPalette = useGraphStore((s) => s.setPalette);
+  const reset = useGraphStore((s) => s.reset);
   const setGuide = useGraphStore((s) => s.setGuide);
   const rippleFront = useGraphStore((s) => s.rippleFront);
   const rippleEndpoints = useGraphStore((s) => s.rippleEndpoints);
@@ -101,6 +102,18 @@ export default function HUD() {
             Overview
           </Link>
         )}
+        {/* Analysing a second repository used to mean reloading the page:
+            the only route to the input was losing the tab you were on. The
+            graph is still one repository at a time — the canvas, the store
+            and the WebGL context all assume that — but leaving one is now a
+            button rather than a refresh. */}
+        <button
+          className="new-repo"
+          onClick={reset}
+          title="Analyse a different repository"
+        >
+          New repo
+        </button>
         <button
           className="guide-open"
           onClick={() => setGuide(true)}

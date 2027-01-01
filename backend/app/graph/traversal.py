@@ -7,6 +7,8 @@ backend changes (CP-9.2), this file is the seam that keeps queries unchanged.
 
 from __future__ import annotations
 
+from typing import cast
+
 import networkx as nx
 
 from app.graph.schema import Edge, EdgeKind, KnowledgeGraph, Node
@@ -70,12 +72,32 @@ class GraphView:
 
     def subgraph(self, kinds: set[EdgeKind]) -> nx.MultiDiGraph:
         """The graph restricted to some edge kinds — dependency questions walk
-        CALLS+IMPORTS, structure questions walk CONTAINS, never mixed."""
+        CALLS+IMPORTS, structure questions walk CONTAINS, never mixed.
+
+        Memoised per kind-set, because this is a whole-graph rebuild and the
+        callers ask for the same handful of kind-sets over and over. `explain`
+        on a 320-member file asked 643 times: every member costs one
+        `dependents_of`, and every `dependents_of` rebuilt all 1,878 nodes and
+        3,539 edges from scratch. That was 93% of a 3-second answer locally,
+        and 18 seconds for a node click against the deployed graph.
+
+        Safe to hand the same object to every caller because the view is
+        immutable — `self.g` is built once in `__init__` and never written to
+        again — and because no caller mutates what it gets back; all nine
+        sites only read (`ancestors`, `descendants`, `shortest_path`,
+        `pagerank`, `edges()`). Anything that needs to modify a subgraph must
+        copy it first.
+        """
+        key = "subgraph:" + ",".join(sorted(kind.value for kind in kinds))
+        cached = self.memo.get(key)
+        if cached is not None:
+            return cast(nx.MultiDiGraph, cached)
         filtered = nx.MultiDiGraph()
         filtered.add_nodes_from(self.g.nodes)
         for source, target, attributes in self.g.edges(data=True):
             if attributes["kind"] in kinds:
                 filtered.add_edge(source, target, **attributes)
+        self.memo[key] = filtered
         return filtered
 
     # ── common walks ──────────────────────────────────────────────────────

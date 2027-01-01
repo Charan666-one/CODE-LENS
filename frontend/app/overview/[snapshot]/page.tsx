@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
-import { fetchOverview, fetchRepoFacts } from "@/lib/api";
+import { ApiError, fetchOverview, fetchRepoFacts } from "@/lib/api";
 import type { NarratedAnswer, RepoFacts } from "@/lib/types";
 
 /** The project, explained — the one page in this product that is prose.
@@ -19,6 +19,19 @@ import type { NarratedAnswer, RepoFacts } from "@/lib/types";
  *  page survives a reload and can be sent to someone else — which is most of
  *  the point of having a page at all.
  */
+/** CodeLens stores one repository at a time, so a link to a repository
+ *  that has since been replaced is an ordinary thing to arrive at — not a
+ *  malformed id and not a server fault. The server says "no snapshot 7",
+ *  which is true and tells the reader nothing about why or what to do. */
+const _REPLACED =
+  "This repository is no longer loaded — CodeLens keeps one at a time, " +
+  "and analysing another replaced it. Analyse it again to see this page.";
+
+function _explain(failure: Error): string {
+  if (failure instanceof ApiError && failure.status === 404) return _REPLACED;
+  return failure.message;
+}
+
 export default function OverviewPage({
   params,
 }: {
@@ -43,7 +56,7 @@ export default function OverviewPage({
     let cancelled = false;
     void fetchRepoFacts(snapshotId)
       .then((result) => !cancelled && setFacts(result))
-      .catch((failure: Error) => !cancelled && setFactsError(failure.message));
+      .catch((failure: Error) => !cancelled && setFactsError(_explain(failure)));
     void fetchOverview(snapshotId)
       .then((result) => !cancelled && setAnswer(result))
       .catch((failure: Error) => !cancelled && setAnswerError(failure.message));
@@ -53,6 +66,7 @@ export default function OverviewPage({
   }, [snapshotId]);
 
   const repoName = facts?.repo_url.replace(/^https?:\/\/github\.com\//, "") ?? "";
+  const gone = factsError === _REPLACED;
   const unread = Object.entries(facts?.unsupported_languages ?? {});
 
   return (
@@ -113,6 +127,16 @@ export default function OverviewPage({
 
         {factsError && <p className="overview-error">{factsError}</p>}
 
+        {/* Everything below needs the snapshot this page could not find.
+            The "no model is configured" panel in particular would be a lie
+            told twice over: the model is not the reason, and there are no
+            measurements above it for the reader to fall back on. */}
+        {gone ? (
+          <p className="overview-error">
+            <Link href="/">Analyse a repository</Link>
+          </p>
+        ) : (
+          <>
         <hr className="overview-rule" />
 
         {answer ? (
@@ -139,6 +163,8 @@ export default function OverviewPage({
           </div>
         ) : (
           <p className="overview-loading">Reading the repository…</p>
+        )}
+          </>
         )}
       </article>
     </main>

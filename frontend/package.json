@@ -24,6 +24,6 @@
     "@types/react-dom": "^19",
     "@types/three": "0.185.4",
     "typescript": "^5",
-    "vitest": "3.2.4"
+    "vitest": "3.2.7"
   }
 }

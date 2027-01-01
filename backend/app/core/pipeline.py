@@ -19,6 +19,7 @@ Two properties are load-bearing:
 from __future__ import annotations
 
 import hashlib
+import logging
 import threading
 import time
 from collections.abc import Callable
@@ -26,6 +27,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 
+from app.core.config import settings
+from app.core.graph_cache import cache
 from app.graph.co_change import co_change_edges
 from app.graph.coverage import link_tests
 from app.graph.ownership import ownership
@@ -34,6 +37,8 @@ from app.graph.store import GraphStore
 from app.ingestion import IngestedRepo, ingest
 from app.ingestion.git_history import apply_history, histories_from_commits, read_log
 from app.parser import PARSED_EXTENSIONS, PARSER_VERSION, parse_ingested
+
+logger = logging.getLogger(__name__)
 
 
 class Stage(str, Enum):
@@ -229,6 +234,7 @@ def _run_pipeline_locked(
             report(Stage.PARSED, 0.0, True, f"{len(graph.nodes):,} nodes")
             report(Stage.METRICS, 0.0, True)
             report(Stage.GRAPH_BUILT, 0.0, True, f"{len(graph.edges):,} relationships")
+            _retain_only(store, existing_id)
             return PipelineResult(
                 graph=graph, snapshot_id=existing_id, skipped=True, stages=stages
             )
@@ -276,7 +282,37 @@ def _run_pipeline_locked(
         f"{len(graph.edges):,} relationships",
     )
 
+    _retain_only(store, snapshot_id)
     return PipelineResult(graph=graph, snapshot_id=snapshot_id, skipped=False, stages=stages)
+
+
+def _retain_only(store: GraphStore, snapshot_id: int) -> None:
+    """Make `snapshot_id` the only stored graph, if that is the policy.
+
+    Runs on both exits — the fresh analysis and the cache hit — so the
+    invariant is restored by the next run rather than depending on every
+    previous one having held it.
+
+    Best-effort by design. The graph the caller asked for is already built
+    and already saved; failing the whole analysis because the *previous*
+    repository could not be tidied away would turn a housekeeping problem
+    into a user-visible one, and the next run tries again anyway.
+    """
+    if not settings.KEEP_ONLY_LATEST_SNAPSHOT:
+        return
+    try:
+        dropped = store.retain_only(snapshot_id)
+    except Exception:  # noqa: BLE001 - see the docstring: never fatal
+        logger.warning("could not drop previous snapshots", exc_info=True)
+        return
+    for stale in dropped:
+        # The loaded-graph cache holds whole graphs — hundreds of MB on a
+        # monorepo. Deleting the rows while the cache still answers for them
+        # would leave the memory held and the API serving a graph that no
+        # longer exists.
+        cache.invalidate(stale)
+    if dropped:
+        logger.info("dropped %d previous snapshot(s): %s", len(dropped), dropped)
 
 
 def _inventory_digest(ingested: IngestedRepo) -> str:

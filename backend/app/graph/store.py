@@ -95,6 +95,16 @@ class GraphStore(ABC):
         """Snapshot id if this exact state is already stored — the skip check."""
 
     @abstractmethod
+    def retain_only(self, snapshot_id: int) -> list[int]:
+        """Delete every snapshot but this one. Returns the ids deleted.
+
+        Takes the survivor rather than a count because the caller always
+        knows which graph it is about to hand back, and "keep the newest N"
+        does not: re-analysing an older repository would make the newest row
+        a different one and delete the answer being returned.
+        """
+
+    @abstractmethod
     def save_annotations(self, snapshot_id: int, annotations: list[SemanticAnnotation]) -> None:
         """Attach semantic annotations to a stored snapshot."""
 
@@ -180,6 +190,30 @@ class SQLiteGraphStore(GraphStore):
             if graph.annotations:
                 self._insert_annotations(snapshot_id, graph.annotations)
         return snapshot_id
+
+    def retain_only(self, snapshot_id: int) -> list[int]:
+        with self._connection:  # one transaction: all the others, or none
+            doomed = [
+                sid
+                for (sid,) in self._connection.execute(
+                    "SELECT snapshot_id FROM snapshots WHERE snapshot_id != ?", (snapshot_id,)
+                )
+            ]
+            if doomed:
+                # Nodes, edges and annotations go with them: the schema's
+                # ON DELETE CASCADE, which does fire here because the
+                # connection turns `foreign_keys` on. `summary_cache` is
+                # deliberately outside that cascade and is left alone —
+                # a summary belongs to a content hash, not to a run, and
+                # paid-for LLM output stays valid across both.
+                self._connection.executemany(
+                    "DELETE FROM snapshots WHERE snapshot_id = ?", [(sid,) for sid in doomed]
+                )
+        # No VACUUM. SQLite keeps the freed pages and reuses them for the
+        # next snapshot, so the file settles at roughly one graph's worth
+        # instead of growing; a VACUUM would need a second copy of the
+        # database on disk to reclaim space that is about to be rewritten.
+        return doomed
 
     def load_graph(self, repo_url: str, commit_sha: str | None = None) -> KnowledgeGraph | None:
         row = self._find_snapshot_row(repo_url, commit_sha)

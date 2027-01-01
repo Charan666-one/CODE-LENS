@@ -46,6 +46,25 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["CodeLens"])
 
 
+@router.get("/health", tags=["System"])
+async def api_health() -> dict[str, str]:
+    """The same answer as `/health`, reachable from the browser.
+
+    `/health` sits at the root, but the frontend only proxies `/api/*`, so
+    from a browser the root was unreachable and there was no cheap way to
+    ask "is the server there?". The client had to find out by sending the
+    real request and watching it fail.
+
+    That matters on a hibernating instance. Waking one takes up to a minute
+    and the edge turns away repeated attempts with 429, so the first thing
+    a visitor does is exactly the thing most likely to fail. With this, the
+    client can knock first — on something with no database, no disk and no
+    side effects, safe to retry as often as it takes — and only send the
+    real request once somebody answers.
+    """
+    return {"status": "ok", "version": settings.VERSION}
+
+
 def get_store() -> SQLiteGraphStore:
     """One store per process; the file is the durable thing."""
     global _STORE
@@ -198,10 +217,20 @@ def _reclaim_clone_cache() -> None:
     when an analysis adds to it, so that is exactly when it needs checking,
     and it keeps the whole mechanism free of a background scheduler.
     """
+    # Storing one repository at a time means the working trees behind the
+    # others are dead weight the moment their snapshot goes, and they are
+    # the larger half of the footprint — click's graph is ~2 MB of SQLite
+    # against ~30 MB of checkout. A ceiling of zero reclaims every tree no
+    # running analysis is holding, rather than waiting for 4 GB to pile up.
+    # Nothing reads a finished clone: `_root_for` re-acquires the tree when
+    # a semantic route needs source, and `shallow_clone` deletes and
+    # re-clones its destination regardless, so none of this is a cache hit
+    # being thrown away.
+    ceiling = 0 if settings.KEEP_ONLY_LATEST_SNAPSHOT else settings.MAX_CLONE_CACHE_MB
     try:
         removed = reclaim_clone_cache(
             settings.CLONE_DIR,
-            settings.MAX_CLONE_CACHE_MB,
+            ceiling,
             keep={Path(key).name for key in jobs.registry.active_keys()},
         )
         if removed:
